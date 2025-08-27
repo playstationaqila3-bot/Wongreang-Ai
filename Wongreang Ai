@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<!-- sisanya kode kamu -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wongreang Ai</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .chat-container {
+            max-height: 70vh;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 #e2e8f0;
+        }
+        .chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .chat-container::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 10px;
+        }
+        .chat-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+        }
+        .user-message {
+            background-color: #1e40af;
+            color: #ffffff;
+            border-radius: 1.5rem;
+            border-bottom-right-radius: 0.5rem;
+        }
+        .ai-message {
+            background-color: #ffffff;
+            color: #1a202c;
+            border-radius: 1.5rem;
+            border-bottom-left-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .loading-dots {
+            display: flex;
+            align-items: flex-end;
+        }
+        .loading-dot {
+            width: 8px;
+            height: 8px;
+            margin: 0 2px;
+            background-color: #6b7280;
+            border-radius: 50%;
+            animation: bounce 1s infinite;
+        }
+        .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+        /* Responsif untuk layar kecil */
+        @media (max-width: 640px) {
+            .input-area {
+                flex-direction: column;
+            }
+            .input-area button {
+                width: 100%;
+                margin-top: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white rounded-3xl shadow-2xl p-6 w-full max-w-2xl flex flex-col h-[80vh]">
+
+        <!-- Header Aplikasi -->
+        <header class="text-center mb-6">
+            <h1 class="text-4xl font-extrabold text-blue-800">Wongreang Ai</h1>
+            <p class="text-md text-gray-500 mt-2">Tanyakan apa saja, saya siap membantu!</p>
+        </header>
+
+        <!-- Area Obrolan -->
+        <div id="chat-log" class="chat-container flex-grow mb-4 space-y-4 p-4 rounded-xl bg-gray-50">
+            <div class="flex justify-start">
+                <div class="ai-message p-4 max-w-xs md:max-w-md">
+                    <p>Halo! Saya Wongreang Ai. Ada yang bisa saya bantu?</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Area Input -->
+        <div class="input-area flex flex-col sm:flex-row items-center gap-3">
+            <textarea id="user-input" rows="1" class="flex-grow p-4 rounded-2xl border-2 border-gray-300 focus:outline-none focus:border-blue-500 transition-all resize-none" placeholder="Ketik pesan Anda di sini..."></textarea>
+            <button id="send-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-2xl transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">
+                Kirim
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // Menginisialisasi variabel
+        const API_KEY = ""; // Kunci API dibiarkan kosong
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+        const chatLog = document.getElementById('chat-log');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        // Fungsi untuk membuat elemen pesan di UI
+        function createMessageElement(text, sender) {
+            const messageWrapper = document.createElement('div');
+            messageWrapper.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const messageBubble = document.createElement('div');
+            messageBubble.className = `p-4 max-w-xs md:max-w-md ${sender === 'user' ? 'user-message' : 'ai-message'}`;
+            messageBubble.innerText = text;
+
+            messageWrapper.appendChild(messageBubble);
+            chatLog.appendChild(messageWrapper);
+
+            // Menggulir ke bawah agar pesan terbaru terlihat
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        // Fungsi untuk menampilkan indikator memuat (loading indicator)
+        function showLoadingIndicator() {
+            const loadingWrapper = document.createElement('div');
+            loadingWrapper.id = 'loading-indicator';
+            loadingWrapper.className = 'flex justify-start';
+            
+            const loadingBubble = document.createElement('div');
+            loadingBubble.className = 'ai-message p-4 max-w-xs md:max-w-md flex items-center gap-1';
+            
+            const loadingText = document.createElement('span');
+            loadingText.innerText = 'Wongreang Ai sedang mengetik';
+            
+            const dot1 = document.createElement('div');
+            dot1.className = 'loading-dot';
+            const dot2 = document.createElement('div');
+            dot2.className = 'loading-dot';
+            const dot3 = document.createElement('div');
+            dot3.className = 'loading-dot';
+
+            loadingBubble.appendChild(loadingText);
+            loadingBubble.appendChild(dot1);
+            loadingBubble.appendChild(dot2);
+            loadingBubble.appendChild(dot3);
+
+            loadingWrapper.appendChild(loadingBubble);
+            chatLog.appendChild(loadingWrapper);
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        // Fungsi untuk menyembunyikan indikator memuat
+        function hideLoadingIndicator() {
+            const loadingIndicator = document.getElementById('loading-indicator');
+            if (loadingIndicator) {
+                loadingIndicator.remove();
+            }
+        }
+
+        // Fungsi utama untuk mengirim pesan
+        async function sendMessage() {
+            const userMessage = userInput.value.trim();
+            if (userMessage === '') return;
+
+            // Tampilkan pesan pengguna
+            createMessageElement(userMessage, 'user');
+            userInput.value = '';
+            
+            // Tampilkan indikator memuat
+            showLoadingIndicator();
+
+            // Sembunyikan keyboard pada perangkat mobile setelah mengirim pesan
+            userInput.blur();
+
+            try {
+                // Konfigurasi payload untuk API Gemini dengan grounding
+                const payload = {
+                    contents: [{ parts: [{ text: userMessage }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: {
+                        parts: [{ text: "Anda adalah Wongreang Ai, sebuah model bahasa besar yang ramah dan informatif. Jawablah pertanyaan pengguna dengan sopan dan membantu. Gunakan bahasa Indonesia yang baik dan benar." }]
+                    }
+                };
+
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                let aiResponseText = 'Maaf, saya tidak dapat memproses permintaan ini saat ini.';
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    aiResponseText = candidate.content.parts[0].text;
+                }
+                
+                // Sembunyikan indikator memuat dan tampilkan jawaban Ai
+                hideLoadingIndicator();
+                createMessageElement(aiResponseText, 'ai');
+
+            } catch (error) {
+                console.error('Terjadi kesalahan:', error);
+                hideLoadingIndicator();
+                createMessageElement('Maaf, ada kesalahan saat menghubungi server. Silakan coba lagi.', 'ai');
+            }
+        }
+
+        // Menambahkan event listener untuk tombol Kirim dan tombol Enter
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault(); // Mencegah baris baru
+                sendMessage();
+            }
+        });
+        
+        // Mengatur tinggi textarea secara dinamis
+        userInput.addEventListener('input', () => {
+            userInput.style.height = 'auto';
+            userInput.style.height = userInput.scrollHeight + 'px';
+        });
+    </script>
+</body>
+</html>
